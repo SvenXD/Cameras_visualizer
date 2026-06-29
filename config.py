@@ -2,9 +2,9 @@ from pathlib import Path
 import cv2
 
 # ── Network streams (robot → laptop) ─────────────────────────────────────────
-ROBOT_IP      = "127.0.0.1"  # Robot IP — override via --robot-ip
+ROBOT_IP      = "192.168.0.254"  # Robot IP — override via --robot-ip
 CAMERA_PORT   = 5000              # UDP port receiving camera RTP stream
-THERMAL_HOST  = "127.0.0.1"  # Same as ROBOT_IP (split for clarity)
+THERMAL_HOST  = "192.168.0.254"  # Same as ROBOT_IP (split for clarity)
 THERMAL_PORT  = 5002              # TCP port of thermal stream server
 
 # ── Serial / thermal sensor (local fallback) ──────────────────────────────────

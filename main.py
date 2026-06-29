@@ -58,7 +58,9 @@ class FastNavThread(threading.Thread):
         pipeline_str = (
             f"udpsrc port={self.port} buffer-size=1048576 "
             "! application/x-rtp,media=video,payload=26,encoding-name=JPEG "
-            "! rtpjpegdepay ! jpegdec ! videoconvert "
+            "! rtpjpegdepay "
+            "! queue leaky=downstream max-size-buffers=1 "  # <-- CRITICAL: Drops old frames natively in C
+            "! jpegdec ! videoconvert "
             "! video/x-raw,format=BGR "
             "! appsink name=sink emit-signals=false sync=false "
             "max-buffers=1 drop=true"
@@ -254,32 +256,39 @@ def main():
         new_frame = False
         now = time.monotonic()
 
-        try:
-            last_tf   = thermal_q.get_nowait()
-            new_frame = True
-        except queue.Empty:
-            pass
+        # Drain thermal_q to get the absolute latest frame
+        while not thermal_q.empty():
+            try:
+                last_tf = thermal_q.get_nowait()
+                new_frame = True
+            except queue.Empty:
+                break
 
-        try:
-            last_af   = annotated_q.get_nowait()
-            new_frame = True
-            for dtype, (crop, label) in last_af.new_crops.items():
-                last_crops[dtype] = (crop, now, label)
-        except queue.Empty:
-            pass
+        # Drain annotated_q to get the absolute latest frame
+        while not annotated_q.empty():
+            try:
+                last_af = annotated_q.get_nowait()
+                new_frame = True
+                for dtype, (crop, label) in last_af.new_crops.items():
+                    last_crops[dtype] = (crop, now, label)
+            except queue.Empty:
+                break
 
-        # STEP 3: Grab frames from the new navigation cameras
-        try:
-            last_s1 = stream1_q.get_nowait()
-            new_frame = True
-        except queue.Empty:
-            pass
+        # Drain Nav Stream 1
+        while not stream1_q.empty():
+            try:
+                last_s1 = stream1_q.get_nowait()
+                new_frame = True
+            except queue.Empty:
+                break
 
-        try:
-            last_s2 = stream2_q.get_nowait()
-            new_frame = True
-        except queue.Empty:
-            pass
+        # Drain Nav Stream 2
+        while not stream2_q.empty():
+            try:
+                last_s2 = stream2_q.get_nowait()
+                new_frame = True
+            except queue.Empty:
+                break
 
         # Expire crops older than TTL
         last_crops = {k: v for k, v in last_crops.items() if now - v[1] < CROP_TTL}
@@ -315,7 +324,7 @@ def main():
                 s2_panel = build_placeholder("Nav Cam 2 (Port 5003) — Conectando...", panel_w, panel_h)
 
             # Pass all 4 panels to the composer
-                canvas, rects, slider_rects = compose_canvas(
+            canvas, rects, slider_rects = compose_canvas(
                 s1_panel, s2_panel, t_panel, c_panel, state, last_crops, now
             )
             
