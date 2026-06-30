@@ -55,12 +55,13 @@ class FastNavThread(threading.Thread):
         Gst.init(None)
 
         # Natively optimized pipeline matching detector.py but stripped down for zero-buffer speed
+# Natively optimized pipeline matching H.264 sender
         pipeline_str = (
             f"udpsrc port={self.port} buffer-size=1048576 "
-            "! application/x-rtp,media=video,payload=26,encoding-name=JPEG "
-            "! rtpjpegdepay "
-            "! queue leaky=downstream max-size-buffers=1 "  # <-- CRITICAL: Drops old frames natively in C
-            "! jpegdec ! videoconvert "
+            "! application/x-rtp, media=video, clock-rate=90000, encoding-name=H264, payload=96 "
+            "! rtph264depay "
+            "! queue leaky=downstream max-size-buffers=1 " 
+            "! h264parse ! avdec_h264 ! videoconvert "
             "! video/x-raw,format=BGR "
             "! appsink name=sink emit-signals=false sync=false "
             "max-buffers=1 drop=true"
